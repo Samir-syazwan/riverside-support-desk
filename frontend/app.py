@@ -31,7 +31,11 @@ st.set_page_config(page_title="Riverside Gadgets", page_icon=":package:",
                    layout="wide" if role == "emp" else "centered")
 
 if "user" in st.session_state:
-    if portal.is_idle(st.session_state.last_active):
+    if "email" not in st.session_state:
+        # A session from an older version of the app (before the e-mail was kept): ask to log in again
+        log_out()
+        st.info("Please log in again.")
+    elif portal.is_idle(st.session_state.last_active):
         log_out()
         st.info(f"You were logged out after {portal.IDLE_MINUTES} minutes without activity.")
     else:
