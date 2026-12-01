@@ -1,0 +1,10 @@
+# Streamlit settings for frontend/app.py. Start the app from the repository root.
+
+[server]
+# Only this computer can open the app
+address = "127.0.0.1"
+
+# HTTPS: passwords and everything else are encrypted between the browser and the app.
+# Make these two files first with:  python -m backend.make_certificate
+sslCertFile = "certs/cert.pem"
+sslKeyFile = "certs/key.pem"

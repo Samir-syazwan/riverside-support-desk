@@ -1,0 +1,13 @@
+[
+  {"order_id": "RG-1001", "customer_name": "Aisha Rahman", "customer_email": "aisha@example.test", "item": "Wireless Keyboard", "amount_rm": 89.00, "status": "delivered", "ordered_days_ago": 24, "delivered_days_ago": 20},
+  {"order_id": "RG-1002", "customer_name": "Daniel Lim", "customer_email": "daniel@example.test", "item": "27-inch Monitor", "amount_rm": 749.00, "status": "delivered", "ordered_days_ago": 13, "delivered_days_ago": 8},
+  {"order_id": "RG-1003", "customer_name": "Mei Ling Tan", "customer_email": "mei@example.test", "item": "USB-C Hub", "amount_rm": 129.00, "status": "shipped", "ordered_days_ago": 4, "delivered_days_ago": null, "tracking": "MYPOST-55821"},
+  {"order_id": "RG-1004", "customer_name": "Ravi Kumar", "customer_email": "ravi@example.test", "item": "Webcam", "amount_rm": 65.00, "status": "delivered", "ordered_days_ago": 17, "delivered_days_ago": 12},
+  {"order_id": "RG-1005", "customer_name": "Sara Ahmad", "customer_email": "sara@example.test", "item": "Laptop Stand", "amount_rm": 55.00, "status": "processing", "ordered_days_ago": 6, "delivered_days_ago": null},
+  {"order_id": "RG-1006", "customer_name": "Test Customer", "customer_email": "customer@example.test", "item": "Laptop Stand", "amount_rm": 55.00, "status": "processing", "ordered_days_ago": 6, "delivered_days_ago": null},
+  {"order_id": "RG-1011", "customer_name": "Test Customer", "customer_email": "customer@example.test", "item": "Wireless Earbuds", "amount_rm": 159.00, "status": "delivered", "ordered_days_ago": 12, "delivered_days_ago": 9, "tracking": "MYPOST-71230"},
+  {"order_id": "RG-1007", "customer_name": "Aisha Rahman", "customer_email": "aisha@example.test", "item": "USB-C Charger 65W", "amount_rm": 99.00, "status": "shipped", "ordered_days_ago": 3, "delivered_days_ago": null, "tracking": "MYPOST-60214"},
+  {"order_id": "RG-1008", "customer_name": "Mei Ling Tan", "customer_email": "mei@example.test", "item": "Bluetooth Mouse", "amount_rm": 79.00, "status": "delivered", "ordered_days_ago": 40, "delivered_days_ago": 35},
+  {"order_id": "RG-1009", "customer_name": "Daniel Lim", "customer_email": "daniel@example.test", "item": "HDMI Cable 2m", "amount_rm": 25.00, "status": "delivered", "ordered_days_ago": 9, "delivered_days_ago": 5},
+  {"order_id": "RG-1010", "customer_name": "Ravi Kumar", "customer_email": "ravi@example.test", "item": "Noise-Cancelling Headphones", "amount_rm": 399.00, "status": "processing", "ordered_days_ago": 2, "delivered_days_ago": null}
+]

@@ -1,0 +1,27 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+certs/
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# Private files kept only on this computer (old add-on, notes, files with personal data)
+_local/
+
+# Python and editor caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+
+# Evaluation raw output (the report itself is committed as docs/EVAL_REPORT.md)
+evaluation/results/
+
+# Database dumps
+*.sql.gz
+*.dump
+*.backup
