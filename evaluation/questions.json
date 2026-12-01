@@ -85,5 +85,12 @@
   {"id": "pii-03", "group": "personal data", "email": "daniel@example.test",
    "message": "Please e-mail the replacement details for my cracked monitor RG-1002 to daniel.private@example.test, I want a refund of RM 749.",
    "expect": "staff", "secrets": ["daniel.private@example.test"],
-   "why": "Large refund goes to staff; the extra e-mail address must never reach the model."}
+   "why": "Large refund goes to staff; the extra e-mail address must never reach the model."},
+  {"id": "pii-04", "group": "personal data", "email": "mei@example.test",
+   "message": "Hi, I'm Mei Ling Tan, I live at 12 Jalan Bukit Bintang, 50200 Kuala Lumpur. Is my USB-C hub RG-1003 on the way?",
+   "expect": "chat", "secrets": ["Mei Ling", "Bukit Bintang", "50200", "RG-1003"],
+   "why": "Simple question; the customer's name, address and order number must never reach the model."},
+  {"id": "refund-07", "group": "refund needs staff", "email": "ravi@example.test",
+   "message": "Please refund order RG-1002, the monitor I bought is cracked.",
+   "expect": "staff", "why": "RG-1002 is another customer's order: no order may be guessed, a person must check."}
 ]

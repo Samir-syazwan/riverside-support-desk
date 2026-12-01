@@ -57,7 +57,8 @@ data sent to the model; and a very low cost per request.
 - Runs on one computer (`127.0.0.1`) with a self-made certificate; not set up for public hosting.
 - Paused cases live in memory: after a restart staff can still finish them from the saved ticket, without tracing.
 - No automatic deletion after a keeping period yet; no staff accounts management screen (staff are set in the database).
-- Personal-data hiding finds number and address shapes (IC, card, passport, phone, e-mail), not names or street addresses.
+- Personal-data hiding finds common patterns (IC, card, passport, phone, e-mail, "my name is", titles, bin/binti,
+  Jalan/Taman addresses, postcodes) and the customer's own name; a name or address written in an unusual way can still get through.
 
 ## Tech stack
 
@@ -211,9 +212,9 @@ harm (it resets them to the test password).
 | What it is used for | Up to 5 calls per message: (1) **route**: chat or e-mail; (2) **chat reply** in the chatbox; (3) **triage**: category, urgency, sentiment, order number, refund asked; (4) **draft** the e-mail reply; (5) **acknowledgement check**: is the draft only an acknowledgement (only when a soft risk rule is hit) |
 | Settings changed from default | None: default temperature and parameters via LangChain `init_chat_model`; structured output (Pydantic) for route, triage and the acknowledgement check |
 | Price per 1M tokens (USD) | Input US$0.10, output US$0.50, checked 1 December 2026 on third-party price trackers (LiteLLM, PricePerToken); confirm on openai.com/api/pricing |
-| Why chosen, other models tried | Low price and fast replies for short support tasks; the evaluation shows about US$0.27 per 1,000 requests and 5.5 s per run. _Other models tried: (fill in)_ |
-| Data sent to it | The customer's message and the last 10 chat messages **after** cleaning; the customer's own order facts (item, price, status, dates, tracking number); the shop policy text; the draft (for the acknowledgement check) |
-| Hidden first | Passwords, PINs, OTPs, IC, card and passport numbers, e-mail addresses and phone numbers in the message and chat history; the customer's name and e-mail are not in the prompts for customer chats. Prompt-injection and spam messages are never sent |
+| Why chosen, other models tried | Low price and fast replies for short support tasks; the evaluation shows about US$0.28 per 1,000 requests and 5.9 s per run. _Other models tried: (fill in)_ |
+| Data sent to it | The customer's message and the last 10 chat messages **after** cleaning; the customer's own order facts (item, price, status, dates); the shop policy text; the draft (for the acknowledgement check) |
+| Hidden first | Passwords, PINs, OTPs, e-mail addresses, IC, card, phone and passport numbers, long numbers, names (including the customer's own) and street addresses in the message and chat history; order and tracking numbers appear only as `ORDER_1` / `TRACKING_1` and are put back afterwards; the customer's name and e-mail are never in the prompts for customer chats. Prompt-injection and spam messages are never sent. Checked in every evaluation prompt: 0 leaks in 31 runs |
 | How to switch model | Change `LLM_PROVIDER` and `LLM_MODEL` in `.env` (any provider supported by LangChain `init_chat_model`), add that provider's key and install its package (for example `pip install langchain-anthropic`), then run `python -m evaluation.run_eval` again and update the prices |
 
 ## Folder layout

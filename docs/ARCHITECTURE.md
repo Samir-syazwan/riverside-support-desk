@@ -31,7 +31,7 @@ flowchart LR
 | `frontend/screens/common.py` | Shared: the one agent (`get_graph`), log in, log out, codes |
 | `backend/graph.py` | The LangGraph agent: every step and branch (section 3) |
 | `backend/harness.py` | Input checks, output checks, retries, token and cost counting (section 5) |
-| `backend/redaction.py` | Patterns for personal data (IC, card, passport, e-mail, phone) and tracking numbers |
+| `backend/redaction.py` | Hides personal data (e-mail, IC, card, phone, passport, long numbers, names, addresses) and swaps order/tracking numbers for placeholders and back |
 | `backend/product_chat.py` | Prompt and rules for replies in the chat (products the customer bought only) |
 | `backend/tools.py` | Order lookup (own orders only) and policy search |
 | `backend/db.py` | PostgreSQL: accounts, roles, passwords, login codes and limits, notices, consents, access log |
@@ -75,7 +75,7 @@ Every finished or paused run is also saved in the `tickets` table, so staff can 
 | Greeting, thanks, how-to, general product question, order status | **Replies in the chat** (no ticket, no e-mail) |
 | Needs a formal reply and no risk rule is hit (for example a small refund the policy allows) | **Sends the e-mail** automatically |
 | Angry, high urgency or no matching policy text, **and** the draft is **only an acknowledgement** (no decision) and passes the draft checks | **Sends the acknowledgement** automatically |
-| Refund above RM 100, refund without a matching order, legal words (lawyer, chargeback, tribunal, police, sue), a link in the message, or any draft-check problem | **Waits for staff** in Pending approval |
+| Refund above RM 100, refund without a matching order, an order number that is not the customer's, legal words (lawyer, chargeback, tribunal, police, sue), a link in the message, or any draft-check problem | **Waits for staff** in Pending approval |
 | Angry, high urgency or no policy text, and the draft contains a decision | **Waits for staff** |
 | Staff approve or edit | Sends the (edited) reply |
 | Staff reject | Escalates to a team lead; no reply is sent |
@@ -87,7 +87,8 @@ Every finished or paused run is also saved in the `tickets` table, so staff can 
 | Part | What it does |
 |---|---|
 | Input checks (`check_input`, step `guard`) | Length 5–2,000 characters (short greetings allowed); must contain words; no long repeated characters; removes hidden characters and HTML; detects prompt injection in English, Bahasa Melayu and Chinese (ignore/override instructions, "you are now", developer mode, fake system/assistant turns, attempts to set internal fields); flags links for staff |
-| Hiding personal data | Passwords, PINs, OTPs, IC, card and passport numbers (`sanitize`), plus e-mail addresses and phone numbers (`redaction.redact`), are replaced before the text reaches the model, the ticket or the chat history sent to the model |
+| Hiding personal data | Passwords, PINs, OTPs (`sanitize`); e-mail addresses, IC, card, phone and passport numbers and other long numbers; names (the customer's own name from their orders, "my name is…", "I'm…", titles such as Encik/Puan/Dr, bin/binti names) and addresses (Jalan/Taman/Lorong…, postcodes, "… Road") (`redaction.redact`) are replaced before the text reaches the model, the ticket or the chat history sent to the model |
+| Hiding order and tracking numbers | Before every model call the customer's own order and tracking numbers become `ORDER_1`, `TRACKING_1`… and any other order or tracking number becomes `[order number]` / `[tracking number]` (`redaction.hide_numbers`). The real numbers are put back into the model's reply and triage result (`show_numbers`). An order number that is not the customer's always goes to staff, and no other order is guessed |
 | Output checks (`check_output`, in `risk_check`) | Draft length 5–200 words; sign-off present; no links, e-mail addresses or phone numbers; no RM amount or tracking number that is not in the order or policy; no guarantee, voucher, discount or compensation the policy does not mention; no refund promise the rules do not allow; flags a refund request the model did not report; no "as an AI"/instructions talk. Any problem sends the ticket to staff |
 | Retries (`run`) | Up to 2 attempts; a retry happens only for temporary errors (timeout, rate limit, connection, server unavailable) and continues from the last saved step |
 | Counting (`run`, `cost`) | Time, input and output tokens per model, and cost from the prices in `.env` |
@@ -122,7 +123,8 @@ Every finished or paused run is also saved in the `tickets` table, so staff can 
 - **Own data only:** customers see only orders and requests of their own verified e-mail; the agent's order
   lookup never returns another customer's order, even if its number is typed.
 - **Hidden from the model:** see section 5. For customer chats the e-mail greeting is "Hi there" (no name);
-  order facts sent to the model contain no name or e-mail.
+  order facts sent to the model contain no name or e-mail, and order and tracking numbers appear only as
+  `ORDER_1` / `TRACKING_1`. The evaluation checks every prompt for this.
 - **PDPA (Malaysia, 2010, amended 2024) points:** privacy notice in Bahasa Melayu and English before sign-up and
   before using the customer portal, with versions stored; separate consent for the AI chat that can be withdrawn
   at any time; only the data needed is collected; the notice says the AI service may be outside Malaysia;

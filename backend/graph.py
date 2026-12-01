@@ -63,6 +63,9 @@ class SupportState(TypedDict, total=False):
     chat_history: list          # earlier chat messages, for the chat reply
     channel: str                # "blocked" (by guard), "chat" or "email" (decided by route)
     input_review: list          # harness warnings about the message (for example a link): a person must check
+    orders: list                # this customer's orders: their order and tracking numbers are swapped for
+                                # ORDER_1 / TRACKING_1 before the AI sees them, and swapped back in its replies
+    foreign_order: bool         # the message names an order number that is not one of this customer's
     chat_reply: str
     acknowledgement_only: bool
     category: str
@@ -91,10 +94,23 @@ class Triage(BaseModel):
 
 BLOCKED_REPLY = "Sorry, I can't process this message. Please write your question again in your own words."
 
+def for_model(text: str, state: SupportState) -> str:
+    """What the AI may see: the customer's order and tracking numbers become ORDER_1 / TRACKING_1, other
+    order or tracking numbers become [order number] / [tracking number]."""
+    return redaction.hide_numbers(text or "", state.get("orders") or [])
+
+def from_model(text: str, state: SupportState) -> str:
+    """Put the real order and tracking numbers back into what the AI wrote."""
+    return redaction.show_numbers(text or "", state.get("orders") or [])
+
 def guard(state:SupportState):
     """Harness input check, before any AI call."""
+    orders = tools.orders_for_email(state["customer_email"])
     result = harness.check_input(state["ticket"])
-    clean = redaction.redact(result["text"])            # also hide e-mail addresses and phone numbers from the AI
+    # hide e-mail addresses, phone numbers, long numbers, names (including the customer's own) and addresses
+    clean = redaction.redact(result["text"], redaction.names_of(orders))
+    own = {order["order_id"].upper() for order in orders}
+    foreign = any(number.upper() not in own for number in redaction.ORDER_NUMBER.findall(clean))
     if result["blocked"]:
         return {"ticket": clean, "channel": "blocked", "chat_reply": result["blocked"],
                 "log": ["Input check: " + result["blocked"]]}
@@ -102,7 +118,8 @@ def guard(state:SupportState):
         return {"ticket": clean, "channel": "blocked", "chat_reply": BLOCKED_REPLY,
                 "log": ["Input check: " + "; ".join(result["stop"])]}
     note = "personal details hidden before the AI" if clean != state["ticket"].strip() else "nothing to hide"
-    return {"ticket": clean, "input_review": result["review"], "log": [f"Input check passed ({note})."]}
+    return {"ticket": clean, "input_review": result["review"], "orders": orders, "foreign_order": foreign,
+            "log": [f"Input check passed ({note})."]}
 
 def after_guard(state:SupportState):
     return END if state.get("channel") == "blocked" else "route"
@@ -124,7 +141,7 @@ def route(state:SupportState):
             "Examples: 'Bila pesanan saya akan sampai?' (when will my order arrive) = chat; "
             "'Bagaimana nak guna produk ini?' (how do I use this) = chat; "
             "'Barang saya rosak, saya mahu bayaran balik' (my item is broken, I want a refund) = email.\n\n"
-            f"Message:\n{state['ticket']}")
+            f"Message:\n{for_model(state['ticket'], state)}")
         channel = result.channel
     except Exception as err:
         return {"channel": "email", "log": [f"Could not decide ({type(err).__name__}); handled by e-mail to be safe."]}
@@ -132,10 +149,11 @@ def route(state:SupportState):
                                         else "Needs a formal reply: handled by e-mail."]}
 
 def chat_reply(state:SupportState):
-    orders = tools.orders_for_email(state["customer_email"])
-    history = [{"role": m["role"], "content": redaction.redact(harness.sanitize(m["content"]))}   # cleaned too
+    orders = state.get("orders") or []
+    names = redaction.names_of(orders)
+    history = [{"role": m["role"], "content": redaction.redact(harness.sanitize(m["content"]), names)}   # cleaned too
                for m in state.get("chat_history") or []]
-    reply = product_chat.answer(history, state["ticket"], orders)
+    reply = product_chat.answer(history, state["ticket"], orders)    # hides and shows the numbers itself
     return {"chat_reply": reply, "log": ["Replied in the chat."]}
 
 def after_route(state:SupportState):
@@ -145,9 +163,12 @@ def triage(state:SupportState):
     try:
         result = get_llm().with_structured_output(Triage).invoke(
             "You will triage customer-support ticket for an online electronics shop. Classify this ticket.\n\n"
-            f"Ticket: \n{state['ticket']}"
+            f"Ticket: \n{for_model(state['ticket'], state)}"
         )
         info = result.model_dump()
+        # The AI saw ORDER_1 etc.: turn it back into the real order number (anything else is not an order of theirs)
+        number = from_model(info.get("order_id") or "", state)
+        info["order_id"] = number if redaction.ORDER_NUMBER.fullmatch(number) else None
     except Exception as err:
         info = {"category":"other", "urgency":"medium", "sentiment":"neutral", "order_id":None,
                  "refund_requested": False, "summary":"(Triage failed, a person must read this ticket)"}
@@ -155,6 +176,9 @@ def triage(state:SupportState):
     return {**info, "log":[f"Category {info['category']}, urgency {info['urgency']}, sentiment {info['sentiment']}."]}
 
 def lookup(state: SupportState):
+    if state.get("foreign_order") and not state.get("order_id"):
+        # They named an order number that is not theirs: do not guess another order
+        return {"order": None, "log": ["The message names an order number that is not one of this customer's orders."]}
     order = tools.find_order(state.get("order_id"), state.get("customer_email"))
     return {"order":order, "log": [tools.describe_order(order)]}
 
@@ -169,10 +193,11 @@ def greeting_for(state: SupportState):
     return tools.greeting(state.get("order"))
 
 def draft(state: SupportState):
-    reply = get_llm().invoke(
+    reply = get_llm().invoke(for_model(
         "You are a polite support agent for Riverside Gadgets, and online shop in Malaysia (prices always in RM).\n"
         "Write a reply e-mail of 80-120 words. Rules: \n"
         " -Use ONLY the order facts and the policy below. Never invent facts, dates, tracking number or promises. \n"
+        " -Order and tracking numbers are shown as ORDER_1, TRACKING_1 and so on: write them exactly like that. \n"
         " -You may approve a refund ONLY IF the policy allow it for the amount and the order is still inside the return window. \n"
         " -Do not ask for anything that the ticket or the order facts already contain. Ask only for the missing info needed. \n"
         " -If the ticket mentions a lawyer, legal action or a chargeback, DO NOT argue and DO NOT promises anything: Say a team will contact them for assisstance. \n"
@@ -183,9 +208,9 @@ def draft(state: SupportState):
         f"- Start the e-mail with exactly: {greeting_for(state)} \n"
         " -Sign off 'Riverside Gadgets Support'. \n\n"
         f"Ticket:\n{state['ticket']}\n\n What the customer wants: {state['summary']}\n\n"
-        f"Order facts: \n{tools.describe_order(state.get('order'))}\n\nPolicy:\n{state['policy'] or '(none)'}" 
+        f"Order facts: \n{tools.describe_order(state.get('order'))}\n\nPolicy:\n{state['policy'] or '(none)'}", state)
     )
-    return {"draft": reply.content.strip(), "log":["Reply drafted."]}
+    return {"draft": from_model(reply.content.strip(), state), "log":["Reply drafted."]}
 
 class AcknowledgementCheck(BaseModel):
     acknowledgement_only: bool = Field(description=(
@@ -220,6 +245,8 @@ def risk_check(state: SupportState):
     if not state['policy']:
         soft.append("Non policy text found for this question")
     hard += state.get("input_review") or []                      # harness: for example a link in the message
+    if state.get("foreign_order"):
+        hard.append("The message names an order number that is not this customer's")
     problems = harness.check_output({"draft": state['draft'], "order": order, "policy": state.get('policy') or "",
                                      "request": state['ticket'], "refund_requested": state['refund_requested']},
                                     REFUND_LIMIT_RM)
@@ -229,7 +256,7 @@ def risk_check(state: SupportState):
     if not reasons:
         return {"risk_reasons": [], "need_human": False, "acknowledgement_only": False,
                 "log": ["No risk found: the reply can go out automatically."]}
-    if not hard and is_acknowledgement_only(state['draft']):
+    if not hard and is_acknowledgement_only(for_model(state['draft'], state)):
         return {"risk_reasons": soft, "need_human": False, "acknowledgement_only": True,
                 "log": ["Only an acknowledgement (no decision in it): sent automatically despite: " + "; ".join(soft)]}
     return {"risk_reasons": reasons, "need_human": True, "acknowledgement_only": False,
