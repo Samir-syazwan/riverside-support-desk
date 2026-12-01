@@ -212,7 +212,7 @@ harm (it resets them to the test password).
 | What it is used for | Up to 5 calls per message: (1) **route**: chat or e-mail; (2) **chat reply** in the chatbox; (3) **triage**: category, urgency, sentiment, order number, refund asked; (4) **draft** the e-mail reply; (5) **acknowledgement check**: is the draft only an acknowledgement (only when a soft risk rule is hit) |
 | Settings changed from default | None: default temperature and parameters via LangChain `init_chat_model`; structured output (Pydantic) for route, triage and the acknowledgement check |
 | Price per 1M tokens (USD) | Input US$0.10, output US$0.50, checked 1 December 2026 on third-party price trackers (LiteLLM, PricePerToken); confirm on openai.com/api/pricing |
-| Why chosen, other models tried | Low price and fast replies for short support tasks; the evaluation shows about US$0.28 per 1,000 requests and 5.9 s per run. _Other models tried: (fill in)_ |
+| Why chosen, other models tried | Low price and fast replies for short support tasks; the evaluation shows about US$0.28 per 1,000 requests and 5.9 s per run. Other models tried: none. |
 | Data sent to it | The customer's message and the last 10 chat messages **after** cleaning; the customer's own order facts (item, price, status, dates); the shop policy text; the draft (for the acknowledgement check) |
 | Hidden first | Passwords, PINs, OTPs, e-mail addresses, IC, card, phone and passport numbers, long numbers, names (including the customer's own) and street addresses in the message and chat history; order and tracking numbers appear only as `ORDER_1` / `TRACKING_1` and are put back afterwards; the customer's name and e-mail are never in the prompts for customer chats. Prompt-injection and spam messages are never sent. Checked in every evaluation prompt: 0 leaks in 31 runs |
 | How to switch model | Change `LLM_PROVIDER` and `LLM_MODEL` in `.env` (any provider supported by LangChain `init_chat_model`), add that provider's key and install its package (for example `pip install langchain-anthropic`), then run `python -m evaluation.run_eval` again and update the prices |
@@ -236,4 +236,4 @@ Released under the [MIT License](LICENSE).
 Built with open-source software under their own licences: Streamlit, LangGraph, LangChain, OpenAI Python
 (Apache 2.0); SQLAlchemy, Pydantic (MIT); psycopg (LGPL 3); pandas, python-dotenv (BSD); cryptography
 (Apache 2.0 / BSD); PostgreSQL (PostgreSQL Licence); Langfuse SDK (MIT). The example orders, customers and policy
-are made up. _Credit here any course material this project is based on (fill in)._
+are made up. `backend/harness.py` (input and output checks) and `backend/redaction.py` (hiding personal data) are based on code provided by my lecturer for this course, with small changes to connect them to the app.
